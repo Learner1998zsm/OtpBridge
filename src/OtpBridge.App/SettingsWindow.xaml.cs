@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
 
 namespace OtpBridge.App;
 
@@ -44,9 +46,21 @@ public partial class SettingsWindow : Window
         RelayStatusTextBlock.Text = "状态：" + _app.RelayStatus;
 
         var paused = DateTimeOffset.Now < _app.PausedUntil;
+        var notificationReady = string.Equals(_app.NotificationStatus, "已注册", StringComparison.Ordinal);
+
+        HeaderStatusTextBlock.Text = paused ? "已暂停通知" : notificationReady ? "通知已注册" : "通知未就绪";
+        var pillBackground = (System.Windows.Media.Brush)FindResource(
+            paused ? "AccentSoftBrush" : notificationReady ? "SuccessSoftBrush" : "InputBackgroundBrush");
+        var pillForeground = (System.Windows.Media.Brush)FindResource(
+            paused ? "AccentBrush" : notificationReady ? "SuccessBrush" : "TextSecondaryBrush");
+        HeaderStatusPill.Background = pillBackground;
+        HeaderStatusTextBlock.Foreground = pillForeground;
+        HeaderStatusDot.Fill = pillForeground;
+        PauseButton.Content = paused ? "恢复通知" : "暂停通知 1 小时";
+
         OverallStatusTextBlock.Text =
-            $"通知：{_app.NotificationStatus} · 局域网：{_app.LanStatus} · 中继：{_app.RelayStatus}" +
-            (paused ? " · 已暂停通知" : string.Empty);
+            $"通知：{_app.NotificationStatus}\n局域网：{_app.LanStatus}\n中继：{_app.RelayStatus}" +
+            (paused ? "\n已暂停通知" : string.Empty);
 
         UpdateLanUrlPreview();
     }
@@ -60,14 +74,24 @@ public partial class SettingsWindow : Window
 
         if (!int.TryParse(LanPortTextBox.Text.Trim(), out var port) || port is < 1 or > 65535)
         {
-            LanUrlTextBlock.Text = "快捷指令地址：端口无效";
+            LanUrlTextBlock.Text = "端口无效";
             return;
         }
 
         var urls = NetworkHelper.GetLanUrls(port);
-        LanUrlTextBlock.Text = urls.Count == 0
-            ? "快捷指令地址：未检测到局域网 IPv4 地址"
-            : "快捷指令地址：" + string.Join("   ", urls);
+        if (urls.Count == 0)
+        {
+            LanUrlTextBlock.Text = "未检测到可用局域网地址（请确认已连接 Wi-Fi 或以太网）";
+            return;
+        }
+
+        var display = string.Join("\n", urls.Take(2));
+        if (urls.Count > 2)
+        {
+            display += $"\n… 另有 {urls.Count - 2} 个地址";
+        }
+
+        LanUrlTextBlock.Text = display;
     }
 
     private void OnHistoryChanged(object? sender, EventArgs e)
@@ -77,7 +101,9 @@ public partial class SettingsWindow : Window
 
     private void RefreshHistory()
     {
-        HistoryListBox.ItemsSource = _app.GetHistory();
+        var history = _app.GetHistory();
+        HistoryListBox.ItemsSource = history;
+        HistoryEmptyPanel.Visibility = history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnStatusChanged(object? sender, EventArgs e)
@@ -102,6 +128,48 @@ public partial class SettingsWindow : Window
     private void OnRegenerateTokenClick(object sender, RoutedEventArgs e)
     {
         LanTokenTextBox.Text = AppConfig.GenerateToken();
+    }
+
+    private void OnCopyLanTokenClick(object sender, RoutedEventArgs e)
+    {
+        var token = LanTokenTextBox.Text.Trim();
+        if (string.IsNullOrEmpty(token))
+        {
+            ShowError("LAN Token 为空。");
+            return;
+        }
+
+        try
+        {
+            System.Windows.Clipboard.SetText(token);
+            OverallStatusTextBlock.Text = "已复制 LAN Token。";
+        }
+        catch (Exception exception)
+        {
+            ShowError($"复制失败：{exception.Message}");
+        }
+    }
+
+    private void OnPauseClick(object sender, RoutedEventArgs e)
+    {
+        _app.TogglePause();
+        RefreshStatus();
+    }
+
+    private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        try
+        {
+            DragMove();
+        }
+        catch (InvalidOperationException)
+        {
+        }
     }
 
     private void OnCopyLanUrlClick(object sender, RoutedEventArgs e)

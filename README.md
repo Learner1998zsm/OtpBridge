@@ -11,7 +11,7 @@
 - `RelayIngress`：ntfy SSE 订阅、`since` 断点续传、指数退避重连、JSON/纯文本兜底
 - `AppNotificationService`：Windows App SDK `AppNotificationManager`，高置信单复制按钮、歧义双候选按钮、无验证码“复制全文”，点击写入剪贴板
 - `ClipboardService`：UI 线程写入剪贴板，按条件自动清除（默认 60 秒）
-- `OtpBridge.App`：WPF 托盘 + 设置窗口、DPAPI 加密配置、单实例、开机自启、暂停通知 1 小时、测试通知、最近 20 条记录
+- `OtpBridge.App`：现代化 WPF 设置窗口（自定义标题栏、圆角卡片、开关、固定底部操作栏、运行状态与最近记录）、托盘图标、DPAPI 加密配置、单实例、开机自启、暂停通知 1 小时、测试通知
 - `dotnet test OtpBridge.sln` 通过：39 个测试（解析器 22 + 管线 10 + 局域网入口 3 + 中继入口 4）
 - 冒烟测试：应用启动成功，`GET /api/health` 返回 `{"ok":true,"name":"OtpBridge"}`
 - 下一步：真机验证原生 Toast 按钮与剪贴板、Windows 防火墙规则与安装器、iPhone 快捷指令与 ntfy 部署文档

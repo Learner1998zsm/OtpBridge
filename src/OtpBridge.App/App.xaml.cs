@@ -85,10 +85,15 @@ public partial class App : System.Windows.Application
                 testTimer.Start();
             }
 
-            if (firstRun)
+            if (firstRun ||
+                e.Args.Any(argument => string.Equals(argument, "--show-settings", StringComparison.OrdinalIgnoreCase)))
             {
-                _configStore.Save(_config);
-                StartupManager.SetEnabled(_config.StartWithWindows);
+                if (firstRun)
+                {
+                    _configStore.Save(_config);
+                    StartupManager.SetEnabled(_config.StartWithWindows);
+                }
+
                 ShowSettings();
             }
         }
@@ -469,7 +474,7 @@ public partial class App : System.Windows.Application
         _ = Dispatcher.BeginInvoke(() => HistoryChanged?.Invoke(this, EventArgs.Empty));
     }
 
-    private void TogglePause()
+    public void TogglePause()
     {
         var now = DateTimeOffset.Now;
         _pausedUntil = now < _pausedUntil ? DateTimeOffset.MinValue : now.AddHours(1);
