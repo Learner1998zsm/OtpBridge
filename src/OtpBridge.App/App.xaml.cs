@@ -74,6 +74,17 @@ public partial class App : System.Windows.Application
             InitializePipeline();
             await ApplyConfigCoreAsync(_config, persist: false, showErrors: false).ConfigureAwait(true);
 
+            if (e.Args.Any(argument => string.Equals(argument, "--test-notification", StringComparison.OrdinalIgnoreCase)))
+            {
+                var testTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+                testTimer.Tick += (_, _) =>
+                {
+                    testTimer.Stop();
+                    ShowTestNotification();
+                };
+                testTimer.Start();
+            }
+
             if (firstRun)
             {
                 _configStore.Save(_config);
@@ -83,6 +94,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception exception)
         {
+            DiagnosticLog.Write($"Startup failed: {exception}");
             System.Windows.MessageBox.Show(
                 $"OtpBridge 启动失败：{exception.Message}",
                 "OtpBridge",
@@ -151,10 +163,13 @@ public partial class App : System.Windows.Application
 
         try
         {
+            DiagnosticLog.Write("ShowTestNotification: calling AppNotificationService.Show");
             _notifications.Show(processed);
+            DiagnosticLog.Write("ShowTestNotification: Show returned without exception");
         }
         catch (Exception exception)
         {
+            DiagnosticLog.Write($"ShowTestNotification failed: {exception}");
             System.Windows.MessageBox.Show(
                 $"发送测试通知失败：{exception.Message}",
                 "OtpBridge",
@@ -241,10 +256,12 @@ public partial class App : System.Windows.Application
         {
             _notifications.Register();
             _notificationStatus = "已注册";
+            DiagnosticLog.Write("NotificationManager.Register succeeded");
         }
         catch (Exception exception)
         {
             _notificationStatus = $"注册失败：{exception.Message}";
+            DiagnosticLog.Write($"NotificationManager.Register failed: {exception}");
         }
 
         _channel = Channel.CreateUnbounded<InboundEnvelope>(new UnboundedChannelOptions

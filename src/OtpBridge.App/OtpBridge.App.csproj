@@ -8,6 +8,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <WindowsPackageType>None</WindowsPackageType>
+    <StartupObject>OtpBridge.App.Program</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>
