@@ -1,0 +1,40 @@
+# Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+publish/
+
+# IDE
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test results and coverage
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+*.trx
+
+# Local runtime data
+*.db
+*.db-shm
+*.db-wal
+logs/
+.local/
+
+# Secrets and certificates
+appsettings.Local.json
+secrets.json
+*.pfx
+*.p12
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

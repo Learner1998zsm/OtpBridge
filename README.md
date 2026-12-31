@@ -1,0 +1,37 @@
+# OtpBridge
+
+把 iPhone 短信验证码同步到 Windows 11 的托盘工具：iPhone 快捷指令自动化把短信正文通过「自建中继」或「局域网直连」发送到 Windows，Windows 端解析验证码并弹出带一键复制按钮的原生 Toast。
+
+## 当前状态
+
+- 仓库已初始化
+- 等待安装 .NET SDK 后创建 solution 与项目骨架
+
+## 目标技术栈
+
+- Windows 端：C# / .NET 10 LTS + WPF 托盘应用
+- 通知：Windows App SDK `AppNotificationManager`
+- 局域网入口：内嵌 ASP.NET Core Kestrel（HTTP + Token，仅专用网络）
+- 中继入口：ntfy SSE（`HttpClient` + 内置 `SseParser`）
+- 验证码解析：`[GeneratedRegex]` + 上下文评分 + 黑名单 + 歧义降级
+- 测试：xUnit
+- 安装：Inno Setup 或 WiX
+
+## 目录规划
+
+```text
+OtpBridge.sln
+src/
+  OtpBridge.App/             WPF 托盘、设置、历史、开机自启
+  OtpBridge.Core/            InboundEnvelope、去重、解析评分
+  OtpBridge.Ingress/         LanIngress（Kestrel）+ RelayIngress（SSE）
+  OtpBridge.Notifications/   AppNotificationManager、按钮回调、剪贴板
+tests/
+  OtpBridge.Tests/           解析器模板回归、去重、过期判断
+```
+
+## 三种运行模式
+
+- 中继模式：任意网络可用，PC 离线时由 ntfy 缓存，上线后补通知
+- 局域网模式：同一 Wi-Fi 直连 Windows，延迟最低，PC 必须在线
+- 自动模式：按家庭 Wi-Fi SSID 选择局域网，外出走中继
