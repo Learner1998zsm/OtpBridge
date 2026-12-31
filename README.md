@@ -5,8 +5,9 @@
 ## 当前状态
 
 - 已创建 `OtpBridge.sln` 与四个项目、一个 xUnit 测试项目
-- `dotnet build OtpBridge.sln` 通过（0 警告、0 错误）
-- 下一步：实现 Core 解析器与 xUnit 回归测试
+- `OtpParser` 已实现：候选生成、关键词距离评分、金额/日期/电话/订单黑名单、高置信与歧义降级
+- `dotnet test OtpBridge.sln` 通过：22 个解析器模板用例
+- 下一步：去重/过期判断、统一管线、局域网入口与中继入口
 
 ## 构建
 
