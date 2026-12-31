@@ -16,4 +16,9 @@
     <ProjectReference Include="..\OtpBridge.Notifications\OtpBridge.Notifications.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
+  </ItemGroup>
+
 </Project>
