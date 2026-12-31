@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.1.1 (2026-12-31)
+
+### 新增
+
+- Inno Setup 安装器（`OtpBridge-Setup-0.1.1-win-x64.exe`）
+  - 安装到 `Program Files\OtpBridge`，创建开始菜单快捷方式与可选桌面快捷方式
+  - 默认添加仅限“专用网络”的 Windows 防火墙规则（按程序放行 `OtpBridge.App.exe`）
+  - 安装完成后以普通权限启动应用
+  - 卸载时删除防火墙规则，保留 `%LocalAppData%\OtpBridge` 配置与日志
+- `scripts/build-installer.ps1`：一键发布 + 编译安装器 + 输出 SHA256
+- 应用版本号与 exe 版本信息更新为 `0.1.1`
+- 安装器界面提供简体中文与英文
+
 ## v0.1.0 (2026-12-31)
 
 首个公开预览版本。

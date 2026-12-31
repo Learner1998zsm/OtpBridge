@@ -47,20 +47,30 @@ flowchart LR
 
 ## 快速开始
 
-### 使用 Release 便携版
+### 使用安装器（推荐）
 
-1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-v0.1.0-win-x64.zip` 并解压。
+1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-Setup-0.1.1-win-x64.exe`。
+2. 双击运行，按向导完成安装（默认安装到 `C:\Program Files\OtpBridge`）。
+3. 安装器默认会：
+   - 创建开始菜单快捷方式（可选创建桌面快捷方式）
+   - 添加仅限“专用网络”的 Windows 防火墙规则，允许 `OtpBridge.App.exe` 接受局域网连接
+   - 安装完成后以普通权限启动应用（避免提权导致 Windows 通知不可用）
+4. 首次启动会打开设置窗口；之后应用常驻系统托盘，双击托盘图标可重新打开。
+5. 卸载：Windows 设置 → 应用 → 已安装的应用 → OtpBridge → 卸载。卸载器会同步删除防火墙规则，配置与日志保留在 `%LocalAppData%\OtpBridge`。
+
+> 安装器与便携版均未做代码签名，首次运行可能被 SmartScreen 提示；选择“更多信息 → 仍要运行”即可。请只从本仓库 Releases 下载。
+
+### 使用便携版
+
+1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-v0.1.1-win-x64.zip` 并解压。
 2. 运行 `OtpBridge.App.exe`。这是自包含版本，已内置 .NET 10 运行时与 Windows App SDK 运行时，无需额外安装。
-3. 首次启动会打开设置窗口；之后应用常驻系统托盘，双击托盘图标可重新打开。
-4. 如果要使用局域网直连，需要用**管理员 PowerShell** 放行一次防火墙端口：
+3. 便携版不会自动添加防火墙规则；使用局域网直连时，需要用**管理员 PowerShell** 执行：
 
 ```powershell
-New-NetFirewallRule -DisplayName "OtpBridge LAN 8765" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Private
+New-NetFirewallRule -DisplayName "OtpBridge LAN" -Direction Inbound -Action Allow -Program "<解压目录>\OtpBridge.App.exe" -Profile Private
 ```
 
-并确认 Windows 当前 Wi-Fi/以太网为“专用网络”。当前版本尚未提供安装器，防火墙规则需要手动添加。
-
-> 便携版未做代码签名，首次运行可能被 SmartScreen 提示；选择“更多信息 → 仍要运行”即可。请只从本仓库 Releases 下载。
+并确认 Windows 当前 Wi-Fi/以太网为“专用网络”。
 
 ### 从源码运行
 
@@ -86,6 +96,20 @@ dotnet run --project src/OtpBridge.App -- --test-notification
 
 日志位置：`%LocalAppData%\OtpBridge\app.log`  
 配置位置：`%LocalAppData%\OtpBridge\config.json`
+
+### 构建安装器
+
+需要 [Inno Setup 6](https://jrsoftware.org/isinfo.php)（`winget install --id JRSoftware.InnoSetup --exact --scope user`）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Version 0.1.1
+```
+
+脚本会先执行自包含 `dotnet publish`，再用 `installer\OtpBridge.iss` 编译，产物位于：
+
+```text
+artifacts\OtpBridge-Setup-0.1.1-win-x64.exe
+```
 
 ## Windows 端配置
 
@@ -221,13 +245,13 @@ dotnet test OtpBridge.sln
 
 ## 已知限制与 Roadmap
 
-- 暂无安装器：防火墙规则、开机自启需要手动/设置页配置
+- 开机自启需要在应用设置里手动打开（安装器不强制写入启动项）
 - 中继模式需要自建 ntfy；尚未提供一键部署脚本
 - 自动模式依赖快捷指令的 SSID 分支，PC 睡眠时不会回退
 - 局域网模式默认 HTTP + Token；HTTPS 需借助 Tailscale Serve 等方案
 - 仅支持数字验证码（4–8 位）；纯字母数字验证码暂未覆盖
-- 未做代码签名，SmartScreen 可能提示
-- 计划：Inno Setup 安装器、自动更新、更多短信模板、深色模式、安装时自动配置防火墙
+- 安装器与便携版未做代码签名，SmartScreen 可能提示
+- 计划：自动更新、更多短信模板、深色模式、安装器支持自定义端口/开机自启选项
 
 ## License
 
