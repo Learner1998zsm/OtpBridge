@@ -4,13 +4,21 @@
 
 ## 当前状态
 
-- 仓库已初始化
-- 等待安装 .NET SDK 后创建 solution 与项目骨架
+- 已创建 `OtpBridge.sln` 与四个项目、一个 xUnit 测试项目
+- `dotnet build OtpBridge.sln` 通过（0 警告、0 错误）
+- 下一步：实现 Core 解析器与 xUnit 回归测试
+
+## 构建
+
+```powershell
+dotnet build OtpBridge.sln
+dotnet test OtpBridge.sln
+```
 
 ## 目标技术栈
 
 - Windows 端：C# / .NET 10 LTS + WPF 托盘应用
-- 通知：Windows App SDK `AppNotificationManager`
+- 通知：Windows App SDK `AppNotificationManager`（当前引用 2.7.2）
 - 局域网入口：内嵌 ASP.NET Core Kestrel（HTTP + Token，仅专用网络）
 - 中继入口：ntfy SSE（`HttpClient` + 内置 `SseParser`）
 - 验证码解析：`[GeneratedRegex]` + 上下文评分 + 黑名单 + 歧义降级
