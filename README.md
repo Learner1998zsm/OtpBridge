@@ -5,9 +5,12 @@
 ## 当前状态
 
 - 已创建 `OtpBridge.sln` 与四个项目、一个 xUnit 测试项目
-- `OtpParser` 已实现：候选生成、关键词距离评分、金额/日期/电话/订单黑名单、高置信与歧义降级
-- `dotnet test OtpBridge.sln` 通过：22 个解析器模板用例
-- 下一步：去重/过期判断、统一管线、局域网入口与中继入口
+- `OtpParser`：候选生成、关键词距离评分、金额/日期/电话/订单黑名单、高置信与歧义降级
+- `OtpPipeline`：2 分钟内容去重、10 分钟过期判断（兼容手机时钟偏快）、`Channel` 单消费者 Runner
+- `LanIngress`：内嵌 Kestrel，`POST /api/sms`、Bearer Token 常量时间校验、8KB 请求体限制、按 IP 限流、`GET /api/health`
+- `RelayIngress`：ntfy SSE 订阅、`since` 断点续传、指数退避重连、JSON/纯文本兜底
+- `dotnet test OtpBridge.sln` 通过：39 个测试（解析器 22 + 管线 10 + 局域网入口 3 + 中继入口 4）
+- 下一步：Notifications 原生 Toast 与剪贴板、App 托盘与设置界面
 
 ## 构建
 

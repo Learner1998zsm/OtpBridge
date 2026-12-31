@@ -14,4 +14,8 @@
     <ProjectReference Include="..\OtpBridge.Core\OtpBridge.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="OtpBridge.Tests" />
+  </ItemGroup>
+
 </Project>
