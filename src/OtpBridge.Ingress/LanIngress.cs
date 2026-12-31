@@ -15,7 +15,7 @@ using OtpBridge.Core;
 namespace OtpBridge.Ingress;
 
 /// <summary>
-/// 局域网入口：内嵌 Kestrel，仅接受带 Bearer Token 的 POST /api/sms。
+/// 局域网入口：内嵌 Kestrel，仅接受带 Bearer Token 的 POST /api/sms 与 POST /api/clipboard。
 /// </summary>
 public sealed class LanIngress : IAsyncDisposable
 {
@@ -83,7 +83,8 @@ public sealed class LanIngress : IAsyncDisposable
 
         var app = builder.Build();
         app.MapGet("/api/health", () => Results.Json(new { ok = true, name = "OtpBridge" }));
-        app.MapPost("/api/sms", HandleSmsAsync);
+        app.MapPost("/api/sms", context => HandleInboundAsync(context, InboundKind.Sms));
+        app.MapPost("/api/clipboard", context => HandleInboundAsync(context, InboundKind.Clipboard));
 
         try
         {
@@ -123,7 +124,7 @@ public sealed class LanIngress : IAsyncDisposable
         await StopAsync().ConfigureAwait(false);
     }
 
-    private async Task HandleSmsAsync(HttpContext context)
+    private async Task HandleInboundAsync(HttpContext context, InboundKind defaultKind)
     {
         if (!IsAuthorized(context.Request))
         {
@@ -161,7 +162,7 @@ public sealed class LanIngress : IAsyncDisposable
         InboundEnvelope? envelope = null;
         string? error = null;
         if (payload is null ||
-            !payload.TryToEnvelope(IngressSource.Lan, _timeProvider.GetUtcNow(), out envelope, out error) ||
+            !payload.TryToEnvelope(IngressSource.Lan, _timeProvider.GetUtcNow(), out envelope, out error, defaultKind) ||
             envelope is null)
         {
             await WriteJsonAsync(context, StatusCodes.Status400BadRequest, new { ok = false, error = error ?? "invalid payload" }).ConfigureAwait(false);

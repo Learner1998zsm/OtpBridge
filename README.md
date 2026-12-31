@@ -14,6 +14,7 @@ iPhone 收到短信后，快捷指令自动化会把正文通过 **局域网直�
 ## 特性
 
 - **双通道**：局域网 Kestrel 直连 + 自建 ntfy SSE 中继，Windows 端可同时启用
+- **剪贴板接入**：iPhone 快捷指令可把剪贴板内容推到 Windows，裸 4–8 位验证码直接识别；不监听 Windows 本机剪贴板
 - **原生通知**：Windows App SDK `AppNotificationManager`，通知里直接点“复制 482913”
 - **验证码识别**：关键词距离评分 + 长度先验 + 金额/日期/电话/订单黑名单，拿不准时给两个候选按钮而不是猜一个
 - **去重与过期**：2 分钟内相同内容只弹一次；超过 10 分钟的验证码只进记录、不弹窗
@@ -26,9 +27,13 @@ iPhone 收到短信后，快捷指令自动化会把正文通过 **局域网直�
 ```mermaid
 flowchart LR
     A["iPhone 信息"] --> B["快捷指令自动化"]
+    A2["iPhone 剪贴板"] --> B2["剪贴板快捷指令"]
     B -->|"同一 Wi-Fi"| C["局域网入口 · Kestrel /api/sms"]
     B -->|"外出"| D["自建 ntfy 中继 · SSE + 缓存"]
+    B2 -->|"同一 Wi-Fi"| C2["局域网入口 · Kestrel /api/clipboard"]
+    B2 -->|"外出"| D
     C --> E["统一 Channel"]
+    C2 --> E
     D --> E
     E --> F["去重 + 过期判断"]
     F --> G["验证码解析与评分"]
@@ -50,7 +55,7 @@ flowchart LR
 
 ### 使用安装器（推荐）
 
-1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-Setup-0.1.3-win-x64.exe`。
+1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-Setup-0.2.0-win-x64.exe`。
 2. 双击运行，按向导完成安装（默认安装到 `C:\Program Files\OtpBridge`）。
 3. 安装器默认会：
    - 创建开始菜单快捷方式（可选创建桌面快捷方式）
@@ -63,7 +68,7 @@ flowchart LR
 
 ### 使用便携版
 
-1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-v0.1.3-win-x64.zip` 并解压。
+1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-v0.2.0-win-x64.zip` 并解压。
 2. 运行 `OtpBridge.App.exe`。这是自包含版本，已内置 .NET 10 运行时与 Windows App SDK 运行时，无需额外安装。
 3. 便携版不会自动添加防火墙规则；使用局域网直连时，需要用**管理员 PowerShell** 执行：
 
@@ -106,13 +111,13 @@ dotnet run --project src/OtpBridge.App -- --show-update
 需要 [Inno Setup 6](https://jrsoftware.org/isinfo.php)（`winget install --id JRSoftware.InnoSetup --exact --scope user`）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Version 0.1.3
+powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Version 0.2.0
 ```
 
 脚本会先执行自包含 `dotnet publish`，再用 `installer\OtpBridge.iss` 编译，产物位于：
 
 ```text
-artifacts\OtpBridge-Setup-0.1.3-win-x64.exe
+artifacts\OtpBridge-Setup-0.2.0-win-x64.exe
 ```
 
 ## Windows 端配置
@@ -138,6 +143,7 @@ artifacts\OtpBridge-Setup-0.1.3-win-x64.exe
   - 发现新版本时显示版本号与发布说明；安装版可一键下载安装包（SHA-256 校验）并启动安装程序，便携版打开发布页面下载新版压缩包
   - 安装版更新需要管理员权限（会弹出 UAC）；取消后安装包仍保留在 `%LocalAppData%\OtpBridge\updates`
 - 点击 **发送测试通知**，再点通知上的“复制 482913”验证通知与剪贴板
+- **剪贴板接入**：复用局域网 / 中继入口，无需额外配置；只有 iPhone 快捷指令配置了剪贴板发送时才会收到剪贴板内容
 
 ## iPhone 快捷指令配置
 
@@ -173,10 +179,46 @@ artifacts\OtpBridge-Setup-0.1.3-win-x64.exe
 - 字段名必须是 `text`，不是 `message`
 - `text` 的值要选“快捷指令输入”的 **内容** 属性，而不是整个快捷指令输入对象
 - `ts` 字段可以省略，Windows 端会使用接收时间
+- 可选字段 `type` 用于区分内容类型：`sms`（默认）或 `clipboard`；剪贴板模式见下一节
 - 第一次局域网请求时，iPhone 会询问“本地网络”权限，选择允许；如果没有弹窗，到 **设置 → 隐私与安全性 → 本地网络** 打开“快捷指令”
 - 需要支持“校验码 / 动态码 / code”等关键词时，再建多条自动化指向同一个快捷指令即可；Windows 端会按内容去重，不会重复弹窗
 - iOS 27 中自动化内建在快捷指令里：在触发条件箭头里关闭“运行前确认”，并在 `ⓘ → 隐私` 中打开“锁定时允许运行”
 - iPhone 重启后需要先解锁一次，自动化才会恢复
+
+### 剪贴板模式（可选）
+
+用于把 iPhone 上刚复制的验证码（例如 App 内展示、邮件或未走短信自动化的验证码）同步到 Windows。iOS 没有剪贴板变化触发器，只能在快捷指令执行时读取一次：
+
+1. 新建快捷指令，添加 **获取剪贴板**
+2. 添加 **获取 URL 内容**，按下面配置：
+
+| 字段 | 局域网模式 | 中继模式 |
+|---|---|---|
+| URL | `http://<PC-IP>:8765/api/clipboard` | `https://<ntfy 域名>/<主题>` |
+| 方法 | `POST` | `POST` |
+| 请求体 | `JSON` | `JSON` |
+| Header | `Authorization: Bearer <LAN Token>` | `Authorization: Bearer <发布 Token>` |
+| 字段 `type` | 可省略（默认 `clipboard`） | 必须填 `clipboard` |
+| 字段 `text` | 快捷指令输入 → **剪贴板** | 同左 |
+| 字段 `ts` | 可省略 | 可省略 |
+
+局域网请求体示例：
+
+```json
+{
+  "type": "clipboard",
+  "text": "482913"
+}
+```
+
+注意：
+
+- 推荐手动触发（主屏幕/锁屏小组件、操作按钮、轻点背面）；“打开 App 时”自动化会在剪贴板没变时重复发送，Windows 端 30 分钟内相同剪贴板内容只弹一次
+- 首次读取剪贴板时 iOS 会询问“允许粘贴”，选择允许；也可在 **设置 → App → 快捷指令 → 从其他 App 粘贴** 中打开
+- 整段是 4–8 位数字（或 `482 913` / `482-913` 分组）时直接识别为验证码；带“验证码”等关键词的整段文本复用短信解析规则；`2026`、`20261231` 这类年份/日期不会被当作验证码
+- 未识别到验证码时通知标题为“剪贴板内容”，不展示原文摘录，只显示字数；点击“复制全文”才会写入 Windows 剪贴板，并沿用 60 秒自动清除
+- 剪贴板内容默认按 10 分钟过期（以 `ts` 或接收时间为准）；与最近 2 分钟内已通知的短信验证码相同时不会重复弹窗
+- Windows 端不读取本机剪贴板，仅接收 iPhone 推送的内容
 
 ### 自动模式（可选）
 
@@ -219,12 +261,14 @@ auth-default-access: deny-all
 | 无验证码 | `新短信 · 来源` | 复制全文 / 忽略 |
 | 过期（>10 分钟） | 不弹窗，仅记录 | — |
 
+剪贴板来源使用同一套通知策略，标题带“来自剪贴板”；无验证码时标题为“剪贴板内容”且不展示原文摘录。
+
 解析流程：归一化 → 生成 4–8 位数字候选（支持 `482 913` 分组）→ 关键词距离评分 → 黑名单扣分（订单、尾号、金额、日期、电话、URL/邮箱）→ 高置信/歧义/无结果三档输出。
 
 ## 安全与隐私
 
 - Token 使用 DPAPI（当前用户）加密后保存在 `%LocalAppData%\OtpBridge\config.json`
-- 日志不记录短信正文与验证码
+- 日志不记录短信正文、剪贴板正文与验证码；剪贴板通知不展示原文摘录
 - 剪贴板默认 60 秒后清除，且只清除仍然是该验证码的内容
 - 局域网模式默认是 HTTP + Bearer Token，仅应在可信家庭 Wi-Fi 使用；需要加密时可配合 Tailscale Serve 提供 HTTPS
 - 任何同步方案都无法防范“Windows 本身被入侵”：PC 被控制时，通知里的验证码同样会暴露
@@ -235,7 +279,7 @@ auth-default-access: deny-all
 OtpBridge.sln
 src/
   OtpBridge.App/             WPF 托盘、现代化设置窗口、更新窗口、DPAPI 配置、自启
-  OtpBridge.Core/            InboundEnvelope、去重、过期判断、验证码解析
+  OtpBridge.Core/            InboundEnvelope、去重、过期判断、验证码解析（含剪贴板裸码）
   OtpBridge.Ingress/         LanIngress（Kestrel）+ RelayIngress（ntfy SSE）
   OtpBridge.Notifications/   AppNotificationManager、按钮回调、剪贴板
   OtpBridge.Updates/         GitHub Releases 检查、SemVer 比较、安装包下载与校验
@@ -251,7 +295,7 @@ tests/
 dotnet test OtpBridge.sln
 ```
 
-当前共 76 个测试：解析器 22、管线 10、局域网入口 3、中继入口 4、更新检查 37。
+当前共 101 个测试：解析器 36、管线 16、局域网入口 6、中继入口 6、更新检查 37。
 
 ## 已知限制与 Roadmap
 
@@ -260,6 +304,7 @@ dotnet test OtpBridge.sln
 - 自动模式依赖快捷指令的 SSID 分支，PC 睡眠时不会回退
 - 局域网模式默认 HTTP + Token；HTTPS 需借助 Tailscale Serve 等方案
 - 仅支持数字验证码（4–8 位）；纯字母数字验证码暂未覆盖
+- 剪贴板模式依赖 iPhone 快捷指令触发（iOS 不支持剪贴板变化监听）；无法判断复制的是否为旧验证码，过期时间以复制/接收时刻为准
 - 安装器与便携版未做代码签名，SmartScreen 可能提示
 - 检查更新依赖 GitHub Releases API（未登录请求有频率限制）；安装版一键更新会触发 UAC，便携版需手动下载压缩包覆盖
 - 计划：更多短信模板、深色模式、安装器支持自定义端口/开机自启选项

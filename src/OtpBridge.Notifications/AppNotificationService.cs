@@ -58,13 +58,18 @@ public sealed class AppNotificationService : IDisposable
 
         var excerpt = MakeExcerpt(processed.Envelope.Text, 90);
         var serviceName = processed.Parse.ServiceName;
+        var isClipboard = processed.Envelope.Kind == InboundKind.Clipboard;
         var builder = new AppNotificationBuilder().AddArgument("id", id);
 
         switch (processed.Kind)
         {
             case ProcessedKind.HighConfidence when processed.Parse.PrimaryCode is { } code:
-                builder.AddText(serviceName is null ? $"验证码 {code}" : $"验证码 {code} · {serviceName}");
-                builder.AddText(excerpt);
+                builder.AddText(BuildHighConfidenceTitle(code, serviceName, isClipboard));
+                if (!isClipboard)
+                {
+                    builder.AddText(excerpt);
+                }
+
                 builder.AddButton(new AppNotificationButton($"复制 {code}")
                     .AddArgument("action", "copy")
                     .AddArgument("code", code)
@@ -73,8 +78,18 @@ public sealed class AppNotificationService : IDisposable
 
             case ProcessedKind.Ambiguous:
                 var candidates = processed.Parse.Candidates.Take(2).ToArray();
-                builder.AddText(candidates.Length == 1 ? "可能是验证码" : $"找到 {candidates.Length} 个候选验证码");
-                builder.AddText(excerpt);
+                var ambiguousTitle = candidates.Length == 1 ? "可能是验证码" : $"找到 {candidates.Length} 个候选验证码";
+                if (isClipboard)
+                {
+                    ambiguousTitle += " · 来自剪贴板";
+                }
+
+                builder.AddText(ambiguousTitle);
+                if (!isClipboard)
+                {
+                    builder.AddText(excerpt);
+                }
+
                 foreach (var candidate in candidates)
                 {
                     builder.AddButton(new AppNotificationButton($"复制 {candidate.Code}")
@@ -86,8 +101,18 @@ public sealed class AppNotificationService : IDisposable
                 break;
 
             default:
-                builder.AddText(serviceName is null ? "新短信" : $"新短信 · {serviceName}");
-                builder.AddText(excerpt);
+                if (isClipboard)
+                {
+                    // 剪贴板可能包含密码等敏感内容：不展示原文摘录，只告知字数，由用户决定是否复制全文。
+                    builder.AddText("剪贴板内容");
+                    builder.AddText($"已接收剪贴板文本（{processed.Envelope.Text.Length} 字）");
+                }
+                else
+                {
+                    builder.AddText(serviceName is null ? "新短信" : $"新短信 · {serviceName}");
+                    builder.AddText(excerpt);
+                }
+
                 builder.AddButton(new AppNotificationButton("复制全文")
                     .AddArgument("action", "copy-text")
                     .AddArgument("id", id));
@@ -174,6 +199,18 @@ public sealed class AppNotificationService : IDisposable
                 _records.TryRemove(pair.Key, out _);
             }
         }
+    }
+
+    private static string BuildHighConfidenceTitle(string code, string? serviceName, bool isClipboard)
+    {
+        if (!isClipboard)
+        {
+            return serviceName is null ? $"验证码 {code}" : $"验证码 {code} · {serviceName}";
+        }
+
+        return serviceName is null
+            ? $"验证码 {code} · 来自剪贴板"
+            : $"验证码 {code} · {serviceName}（剪贴板）";
     }
 
     private static bool IsValidCode(string? code) =>

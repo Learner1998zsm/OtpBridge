@@ -29,12 +29,54 @@ public class RelayIngressTests
         Assert.True(relay.ProcessSseData(ntfyEvent));
         Assert.True(channel.Reader.TryRead(out var envelope));
         Assert.Equal(IngressSource.Relay, envelope!.Source);
+        Assert.Equal(InboundKind.Sms, envelope.Kind);
         Assert.Equal("【支付宝】验证码 482913，5分钟内有效", envelope.Text);
         Assert.Equal("10086", envelope.Sender);
         Assert.Equal(sentAt, envelope.SentAt);
         Assert.Equal("shortcut-1", envelope.SourceMessageId);
         Assert.Equal("ntfy-123", relay.LastMessageId);
         Assert.Equal("https://ntfy.example.com/otp-test/sse?since=ntfy-123", relay.BuildSubscribeUri().ToString());
+    }
+
+    [Fact]
+    public void ProcessSseData_ClipboardPayload_ProducesClipboardEnvelope()
+    {
+        var channel = Channel.CreateUnbounded<InboundEnvelope>();
+        var relay = CreateRelay(channel, out var httpClient);
+        using var http = httpClient;
+
+        var sentAt = new DateTimeOffset(2026, 12, 31, 3, 0, 0, TimeSpan.Zero);
+        var payload = new SmsPayload
+        {
+            Type = "clipboard",
+            Text = "482913",
+            Sender = "ignored",
+            Timestamp = sentAt
+        };
+        var ntfyEvent = CreateNtfyEvent("ntfy-clip", "message", JsonSerializer.Serialize(payload), Now.ToUnixTimeSeconds() - 1);
+
+        Assert.True(relay.ProcessSseData(ntfyEvent));
+        Assert.True(channel.Reader.TryRead(out var envelope));
+        Assert.Equal(InboundKind.Clipboard, envelope!.Kind);
+        Assert.Equal(IngressSource.Relay, envelope.Source);
+        Assert.Equal("482913", envelope.Text);
+        Assert.Null(envelope.Sender);
+        Assert.Equal(sentAt, envelope.SentAt);
+        Assert.Equal("ntfy-clip", envelope.SourceMessageId);
+    }
+
+    [Fact]
+    public void ProcessSseData_UnsupportedType_IsIgnored()
+    {
+        var channel = Channel.CreateUnbounded<InboundEnvelope>();
+        var relay = CreateRelay(channel, out var httpClient);
+        using var http = httpClient;
+
+        var payload = new SmsPayload { Type = "email", Text = "482913" };
+        var ntfyEvent = CreateNtfyEvent("ntfy-bad", "message", JsonSerializer.Serialize(payload), Now.ToUnixTimeSeconds());
+
+        Assert.False(relay.ProcessSseData(ntfyEvent));
+        Assert.False(channel.Reader.TryRead(out _));
     }
 
     [Fact]
@@ -48,7 +90,8 @@ public class RelayIngressTests
 
         Assert.True(relay.ProcessSseData(ntfyEvent));
         Assert.True(channel.Reader.TryRead(out var envelope));
-        Assert.Equal("验证码 482913", envelope!.Text);
+        Assert.Equal(InboundKind.Sms, envelope!.Kind);
+        Assert.Equal("验证码 482913", envelope.Text);
         Assert.Null(envelope.Sender);
         Assert.Equal("ntfy-plain", envelope.SourceMessageId);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(Now.ToUnixTimeSeconds() - 1), envelope.SentAt);

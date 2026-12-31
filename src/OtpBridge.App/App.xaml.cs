@@ -695,12 +695,19 @@ public partial class App : System.Windows.Application
         var time = processed.ProcessedAt.ToLocalTime().ToString("HH:mm");
         var service = processed.Parse.ServiceName;
         var suffix = service is null ? string.Empty : $" · {service}";
+        var isClipboard = processed.Envelope.Kind == InboundKind.Clipboard;
         var text = processed.Kind switch
         {
-            ProcessedKind.HighConfidence => $"验证码 {processed.Parse.PrimaryCode}{suffix}",
-            ProcessedKind.Ambiguous => $"找到 {processed.Parse.Candidates.Count} 个候选{suffix}",
-            ProcessedKind.NoCode => $"新短信{suffix}",
-            ProcessedKind.Expired => $"已过期（不弹窗）{suffix}",
+            ProcessedKind.HighConfidence => isClipboard
+                ? $"剪贴板验证码 {processed.Parse.PrimaryCode}{suffix}"
+                : $"验证码 {processed.Parse.PrimaryCode}{suffix}",
+            ProcessedKind.Ambiguous => isClipboard
+                ? $"剪贴板：找到 {processed.Parse.Candidates.Count} 个候选{suffix}"
+                : $"找到 {processed.Parse.Candidates.Count} 个候选{suffix}",
+            ProcessedKind.NoCode => isClipboard ? $"剪贴板内容{suffix}" : $"新短信{suffix}",
+            ProcessedKind.Expired => isClipboard
+                ? $"剪贴板内容已过期（不弹窗）{suffix}"
+                : $"已过期（不弹窗）{suffix}",
             _ => "重复消息"
         };
 

@@ -133,19 +133,114 @@ public class OtpPipelineTests
         Assert.Equal([ProcessedKind.HighConfidence, ProcessedKind.HighConfidence], received);
     }
 
+    [Fact]
+    public void Process_ClipboardBareCode_ReturnsHighConfidence()
+    {
+        var pipeline = new OtpPipeline(new ManualTimeProvider(Now));
+        var envelope = CreateEnvelope("482913", Now, sender: null, kind: InboundKind.Clipboard);
+
+        var processed = pipeline.Process(envelope);
+
+        Assert.Equal(ProcessedKind.HighConfidence, processed.Kind);
+        Assert.Equal("482913", processed.Parse.PrimaryCode);
+    }
+
+    [Fact]
+    public void Process_ClipboardSameContentWithinThirtyMinutes_IsDuplicate()
+    {
+        var time = new ManualTimeProvider(Now);
+        var pipeline = new OtpPipeline(time);
+
+        Assert.Equal(
+            ProcessedKind.HighConfidence,
+            pipeline.Process(CreateEnvelope("482913", Now, sender: null, kind: InboundKind.Clipboard)).Kind);
+
+        time.Advance(TimeSpan.FromMinutes(10));
+        Assert.Equal(
+            ProcessedKind.Duplicate,
+            pipeline.Process(CreateEnvelope("482913", time.GetUtcNow(), sender: null, kind: InboundKind.Clipboard)).Kind);
+
+        time.Advance(TimeSpan.FromMinutes(21));
+        Assert.Equal(
+            ProcessedKind.HighConfidence,
+            pipeline.Process(CreateEnvelope("482913", time.GetUtcNow(), sender: null, kind: InboundKind.Clipboard)).Kind);
+    }
+
+    [Fact]
+    public void Process_ClipboardSenderIsIgnoredForDedupe()
+    {
+        var pipeline = new OtpPipeline(new ManualTimeProvider(Now));
+
+        Assert.Equal(
+            ProcessedKind.HighConfidence,
+            pipeline.Process(CreateEnvelope("482913", Now, sender: "A", kind: InboundKind.Clipboard)).Kind);
+        Assert.Equal(
+            ProcessedKind.Duplicate,
+            pipeline.Process(CreateEnvelope("482913", Now, sender: "B", kind: InboundKind.Clipboard)).Kind);
+    }
+
+    [Fact]
+    public void Process_ClipboardSameCodeAsRecentSms_IsDuplicate()
+    {
+        var time = new ManualTimeProvider(Now);
+        var pipeline = new OtpPipeline(time);
+
+        Assert.Equal(
+            ProcessedKind.HighConfidence,
+            pipeline.Process(CreateEnvelope("【支付宝】验证码 482913，5分钟内有效", Now)).Kind);
+
+        time.Advance(TimeSpan.FromSeconds(30));
+        var clipboard = CreateEnvelope("482913", time.GetUtcNow(), sender: null, kind: InboundKind.Clipboard);
+
+        var processed = pipeline.Process(clipboard);
+
+        Assert.Equal(ProcessedKind.Duplicate, processed.Kind);
+        Assert.Equal("482913", processed.Parse.PrimaryCode);
+    }
+
+    [Fact]
+    public void Process_ClipboardMessageOlderThanMaxAge_IsExpired()
+    {
+        var pipeline = new OtpPipeline(new ManualTimeProvider(Now));
+        var envelope = CreateEnvelope(
+            "482913",
+            Now.AddMinutes(-11),
+            sender: null,
+            receivedAt: Now,
+            kind: InboundKind.Clipboard);
+
+        var processed = pipeline.Process(envelope);
+
+        Assert.Equal(ProcessedKind.Expired, processed.Kind);
+        Assert.Equal("482913", processed.Parse.PrimaryCode);
+    }
+
+    [Fact]
+    public void Process_ClipboardWithoutCode_ReturnsNoCode()
+    {
+        var pipeline = new OtpPipeline(new ManualTimeProvider(Now));
+
+        var processed = pipeline.Process(
+            CreateEnvelope("订单 123456 已发货", Now, sender: null, kind: InboundKind.Clipboard));
+
+        Assert.Equal(ProcessedKind.NoCode, processed.Kind);
+    }
+
     private static InboundEnvelope CreateEnvelope(
         string text,
         DateTimeOffset sentAt,
         IngressSource source = IngressSource.Lan,
         string? sender = "10086",
-        DateTimeOffset? receivedAt = null) =>
+        DateTimeOffset? receivedAt = null,
+        InboundKind kind = InboundKind.Sms) =>
         new()
         {
             Text = text,
             Sender = sender,
             SentAt = sentAt,
             ReceivedAt = receivedAt ?? sentAt,
-            Source = source
+            Source = source,
+            Kind = kind
         };
 
     private sealed class ManualTimeProvider(DateTimeOffset now) : TimeProvider

@@ -38,7 +38,9 @@ public sealed class OtpPipeline
             return new ProcessedSms(ProcessedKind.Duplicate, envelope, OtpParseResult.None(), now);
         }
 
-        var parse = OtpParser.Parse(envelope.Text);
+        var parse = envelope.Kind == InboundKind.Clipboard
+            ? OtpParser.ParseClipboard(envelope.Text)
+            : OtpParser.Parse(envelope.Text);
         var referenceTime = envelope.SentAt;
 
         // 发件手机时钟明显快于本机时，改用接收时间，避免“未来短信”永不过期。
@@ -50,6 +52,22 @@ public sealed class OtpPipeline
         if (referenceTime != default && now - referenceTime > _maxCodeAge)
         {
             return new ProcessedSms(ProcessedKind.Expired, envelope, parse, now);
+        }
+
+        // 剪贴板复制的是刚刚已经通知过的短信验证码时，不再重复弹窗；反向不处理，保持短信现有行为。
+        if (envelope.Kind == InboundKind.Clipboard &&
+            parse.Kind == OtpParseKind.HighConfidence &&
+            parse.PrimaryCode is { } clipboardCode &&
+            _deduplicator.IsRecentCodeDuplicate(clipboardCode, now))
+        {
+            return new ProcessedSms(ProcessedKind.Duplicate, envelope, parse, now);
+        }
+
+        if (envelope.Kind == InboundKind.Sms &&
+            parse.Kind == OtpParseKind.HighConfidence &&
+            parse.PrimaryCode is { } smsCode)
+        {
+            _deduplicator.RememberRecentCode(smsCode, now);
         }
 
         var kind = parse.Kind switch

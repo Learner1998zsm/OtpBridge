@@ -82,6 +82,65 @@ public class LanIngressTests
         Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
     }
 
+    [Fact]
+    public async Task StartAsync_AcceptsClipboardEndpointAndDefaultsKind()
+    {
+        var channel = Channel.CreateUnbounded<InboundEnvelope>();
+        await using var ingress = new LanIngress(CreateOptions(), channel.Writer);
+        await ingress.StartAsync();
+
+        using var client = new HttpClient { BaseAddress = ingress.BaseAddress };
+        using var response = await client.SendAsync(
+            CreateAuthorizedRequest(new SmsPayload { Text = "482913" }, "/api/clipboard"));
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.True(channel.Reader.TryRead(out var envelope));
+        Assert.Equal(InboundKind.Clipboard, envelope!.Kind);
+        Assert.Equal(IngressSource.Lan, envelope.Source);
+        Assert.Equal("482913", envelope.Text);
+        Assert.Null(envelope.Sender);
+    }
+
+    [Fact]
+    public async Task StartAsync_SmsEndpointWithClipboardType_MapsClipboardKind()
+    {
+        var channel = Channel.CreateUnbounded<InboundEnvelope>();
+        await using var ingress = new LanIngress(CreateOptions(), channel.Writer);
+        await ingress.StartAsync();
+
+        using var client = new HttpClient { BaseAddress = ingress.BaseAddress };
+        using var response = await client.SendAsync(CreateAuthorizedRequest(new SmsPayload
+        {
+            Type = "clipboard",
+            Text = "482913",
+            Sender = "10086"
+        }));
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.True(channel.Reader.TryRead(out var envelope));
+        Assert.Equal(InboundKind.Clipboard, envelope!.Kind);
+        Assert.Equal("482913", envelope.Text);
+        Assert.Null(envelope.Sender);
+    }
+
+    [Fact]
+    public async Task StartAsync_RejectsUnsupportedType()
+    {
+        var channel = Channel.CreateUnbounded<InboundEnvelope>();
+        await using var ingress = new LanIngress(CreateOptions(), channel.Writer);
+        await ingress.StartAsync();
+
+        using var client = new HttpClient { BaseAddress = ingress.BaseAddress };
+        using var response = await client.SendAsync(CreateAuthorizedRequest(new SmsPayload
+        {
+            Type = "email",
+            Text = "482913"
+        }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(channel.Reader.TryRead(out _));
+    }
+
     private static LanIngressOptions CreateOptions(int rateLimitPerMinute = 30) => new()
     {
         BindAddress = "127.0.0.1",
@@ -90,12 +149,12 @@ public class LanIngressTests
         RateLimitPerMinute = rateLimitPerMinute
     };
 
-    private static HttpRequestMessage CreateAuthorizedRequest(SmsPayload payload) =>
-        CreateAuthorizedRequest(JsonContent.Create(payload));
+    private static HttpRequestMessage CreateAuthorizedRequest(SmsPayload payload, string path = "/api/sms") =>
+        CreateAuthorizedRequest(JsonContent.Create(payload), path);
 
-    private static HttpRequestMessage CreateAuthorizedRequest(HttpContent content)
+    private static HttpRequestMessage CreateAuthorizedRequest(HttpContent content, string path = "/api/sms")
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/sms")
+        var request = new HttpRequestMessage(HttpMethod.Post, path)
         {
             Content = content
         };

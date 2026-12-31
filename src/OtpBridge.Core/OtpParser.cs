@@ -121,6 +121,73 @@ public static partial class OtpParser
             : OtpParseResult.None(serviceName);
     }
 
+    /// <summary>
+    /// 解析剪贴板文本：整段是裸验证码时直接高置信，否则复用短信解析规则。
+    /// 剪贴板没有“验证码”等上下文关键词，因此 4–8 位纯数字需要单独放行，并排除年份与日期。
+    /// </summary>
+    public static OtpParseResult ParseClipboard(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return OtpParseResult.None();
+        }
+
+        var normalized = Normalize(text).Trim();
+        if (TryParseBareCode(normalized, out var code))
+        {
+            return new OtpParseResult(
+                OtpParseKind.HighConfidence,
+                code,
+                [new OtpCandidate(code, 100)],
+                ServiceName: null);
+        }
+
+        return Parse(text);
+    }
+
+    private static bool TryParseBareCode(string normalized, out string code)
+    {
+        code = string.Empty;
+        if (normalized.Length == 0)
+        {
+            return false;
+        }
+
+        string digits;
+        if (BareCodeRegex().IsMatch(normalized))
+        {
+            digits = normalized;
+        }
+        else if (GroupedBareCodeRegex().IsMatch(normalized))
+        {
+            digits = DigitsOnly(normalized);
+        }
+        else
+        {
+            return false;
+        }
+
+        if (digits.Length is < 4 or > 8)
+        {
+            return false;
+        }
+
+        // 4 位年份（19xx / 20xx）和 8 位日期不作为裸验证码，避免把剪贴板里的年份、日期误报成验证码。
+        if (digits.Length == 4 &&
+            (digits.StartsWith("19", StringComparison.Ordinal) || digits.StartsWith("20", StringComparison.Ordinal)))
+        {
+            return false;
+        }
+
+        if (digits.Length == 8 && IsPlainDate(digits))
+        {
+            return false;
+        }
+
+        code = digits;
+        return true;
+    }
+
     private static int Score(string text, Match match, string code, IReadOnlyList<KeywordHit> keywordHits)
     {
         var candidateStart = match.Index;
@@ -327,6 +394,12 @@ public static partial class OtpParser
         @"(?<![0-9A-Za-z])(?<![0-9][ \t\u00A0\-–—])(?:[0-9]{2,4}(?:[ \t\u00A0\-–—][0-9]{2,4}){1,3}|[0-9]{4,8})(?![0-9A-Za-z])(?![ \t\u00A0\-–—][0-9]{2,})",
         RegexOptions.CultureInvariant)]
     private static partial Regex CandidateRegex();
+
+    [GeneratedRegex(@"^[0-9]{4,8}$", RegexOptions.CultureInvariant)]
+    private static partial Regex BareCodeRegex();
+
+    [GeneratedRegex(@"^[0-9]{2,4}(?:[ \t\u00A0\-–—][0-9]{2,4}){1,3}$", RegexOptions.CultureInvariant)]
+    private static partial Regex GroupedBareCodeRegex();
 
     [GeneratedRegex(
         @"(?<![A-Za-z])(?:verification\s+code|verify\s+code|security\s+code|login\s+code|sign-in\s+code|sign\s+in\s+code|one-time\s+code|one\s+time\s+code|authentication\s+code|confirmation\s+code|access\s+code|passcode|otp|code)(?![A-Za-z])|验证码|校验码|验证代码|校验代码|动态密码|动态码|安全码|确认码|登录码|登陆码|激活码|短信码|一次性密码",

@@ -103,4 +103,47 @@ public class OtpParserTests
         Assert.Null(result.PrimaryCode);
         Assert.Empty(result.Candidates);
     }
+
+    [Theory]
+    [InlineData("482913", "482913")]
+    [InlineData("  482913  ", "482913")]
+    [InlineData("482 913", "482913")]
+    [InlineData("482-913", "482913")]
+    [InlineData("４８２９１３", "482913")]
+    [InlineData("1234", "1234")]
+    [InlineData("12345678", "12345678")]
+    public void ParseClipboard_BareCode_ReturnsHighConfidence(string text, string expectedCode)
+    {
+        var result = OtpParser.ParseClipboard(text);
+
+        Assert.Equal(OtpParseKind.HighConfidence, result.Kind);
+        Assert.Equal(expectedCode, result.PrimaryCode);
+        Assert.Null(result.ServiceName);
+        Assert.Equal(expectedCode, Assert.Single(result.Candidates).Code);
+    }
+
+    [Theory]
+    [InlineData("2026")]
+    [InlineData("1999")]
+    [InlineData("20261231")]
+    [InlineData("订单 123456 已发货")]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ParseClipboard_YearDateOrNonCode_ReturnsNone(string text)
+    {
+        var result = OtpParser.ParseClipboard(text);
+
+        Assert.Equal(OtpParseKind.None, result.Kind);
+        Assert.Null(result.PrimaryCode);
+    }
+
+    [Fact]
+    public void ParseClipboard_FullSmsText_UsesRegularParser()
+    {
+        var result = OtpParser.ParseClipboard("【支付宝】验证码 482913，5分钟内有效");
+
+        Assert.Equal(OtpParseKind.HighConfidence, result.Kind);
+        Assert.Equal("482913", result.PrimaryCode);
+        Assert.Equal("支付宝", result.ServiceName);
+    }
 }
