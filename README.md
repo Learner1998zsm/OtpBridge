@@ -50,7 +50,7 @@ flowchart LR
 
 ### 使用安装器（推荐）
 
-1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-Setup-0.1.2-win-x64.exe`。
+1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-Setup-0.1.3-win-x64.exe`。
 2. 双击运行，按向导完成安装（默认安装到 `C:\Program Files\OtpBridge`）。
 3. 安装器默认会：
    - 创建开始菜单快捷方式（可选创建桌面快捷方式）
@@ -63,7 +63,7 @@ flowchart LR
 
 ### 使用便携版
 
-1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-v0.1.2-win-x64.zip` 并解压。
+1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-v0.1.3-win-x64.zip` 并解压。
 2. 运行 `OtpBridge.App.exe`。这是自包含版本，已内置 .NET 10 运行时与 Windows App SDK 运行时，无需额外安装。
 3. 便携版不会自动添加防火墙规则；使用局域网直连时，需要用**管理员 PowerShell** 执行：
 
@@ -106,13 +106,13 @@ dotnet run --project src/OtpBridge.App -- --show-update
 需要 [Inno Setup 6](https://jrsoftware.org/isinfo.php)（`winget install --id JRSoftware.InnoSetup --exact --scope user`）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Version 0.1.2
+powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Version 0.1.3
 ```
 
 脚本会先执行自包含 `dotnet publish`，再用 `installer\OtpBridge.iss` 编译，产物位于：
 
 ```text
-artifacts\OtpBridge-Setup-0.1.2-win-x64.exe
+artifacts\OtpBridge-Setup-0.1.3-win-x64.exe
 ```
 
 ## Windows 端配置

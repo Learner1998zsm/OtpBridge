@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.3 (2026-12-31)
+
+### 修复
+
+- 修复安装完成后由安装器启动应用时通知注册失败（`0x800701C0`：无法遍历该路径，因为它包含不受信任的装入点 / `Unable to load resource dll. Microsoft.WindowsAppRuntime.Insights.Resource.dll`）
+  - 随包附带 Windows App SDK 2.7.2 的 `Microsoft.WindowsAppRuntime.Insights.Resource.dll`，补齐自包含发布缺失的资源 DLL
+  - 应用清单增加 `Microsoft.WindowsAppRuntime.Insights.Resource.dll` 文件重定向，把裸名加载限制在应用目录，避免加载器遍历 PATH / 当前目录时碰到不受信任的装入点
+
 ## v0.1.2 (2026-12-31)
 
 ### 新增

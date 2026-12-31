@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <assemblyIdentity version="1.0.0.0" name="OtpBridge.App" />
+
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
+    </application>
+  </compatibility>
+
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/PM</dpiAware>
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+    </windowsSettings>
+  </application>
+
+  <!--
+    Windows App SDK 自包含发布默认不带 Microsoft.WindowsAppRuntime.Insights.Resource.dll，
+    而运行时按裸文件名 LoadLibraryW 加载它。没有此重定向时，加载器会遍历 PATH / 当前目录，
+    一旦遇到不受信任的装入点就会返回 0x800701C0，导致 AppNotificationManager.Register() 失败。
+    此条目把查找限制在应用目录（配合随包附带的资源 DLL 可直接加载成功；缺失时快速失败为
+    ERROR_MOD_NOT_FOUND，Windows App SDK 会按自包含模式继续）。
+  -->
+  <file name="Microsoft.WindowsAppRuntime.Insights.Resource.dll" />
+</assembly>
