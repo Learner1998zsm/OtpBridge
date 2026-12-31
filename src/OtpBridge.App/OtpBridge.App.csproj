@@ -10,6 +10,7 @@
     <WindowsPackageType>None</WindowsPackageType>
     <StartupObject>OtpBridge.App.Program</StartupObject>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <WindowsAppSDKSelfContained Condition="'$(Configuration)' == 'Release'">true</WindowsAppSDKSelfContained>
   </PropertyGroup>
 
   <ItemGroup>
