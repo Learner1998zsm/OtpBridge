@@ -14,6 +14,8 @@
     <SolidColorBrush x:Key="AccentSoftHoverBrush" Color="#DCE8FF" />
     <SolidColorBrush x:Key="SuccessBrush" Color="#10B981" />
     <SolidColorBrush x:Key="SuccessSoftBrush" Color="#E7F8F1" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#DC2626" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#FEF2F2" />
     <SolidColorBrush x:Key="InputBackgroundBrush" Color="#F8FAFC" />
     <SolidColorBrush x:Key="InputBorderBrush" Color="#DCE3EE" />
     <SolidColorBrush x:Key="ToggleOffBrush" Color="#CBD5E1" />
@@ -378,6 +380,24 @@
                         </Setter.Value>
                     </Setter>
                 </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ModernProgressBarStyle" TargetType="ProgressBar">
+        <Setter Property="Height" Value="8" />
+        <Setter Property="Background" Value="{StaticResource InputBorderBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="4" ClipToBounds="True">
+                        <Grid x:Name="PART_Track">
+                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="4" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>

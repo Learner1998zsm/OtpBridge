@@ -1,11 +1,11 @@
 ; OtpBridge Inno Setup script
-; Build with: ISCC.exe /DMyAppVersion=0.1.1 OtpBridge.iss
+; Build with: ISCC.exe /DMyAppVersion=0.1.2 OtpBridge.iss
 ; Or run scripts\build-installer.ps1
 
 #define MyAppName "OtpBridge"
 #define MyAppExeName "OtpBridge.App.exe"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.1"
+  #define MyAppVersion "0.1.2"
 #endif
 #ifndef MyAppPublisher
   #define MyAppPublisher "Learner1998zsm"

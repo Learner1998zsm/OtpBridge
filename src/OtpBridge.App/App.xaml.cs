@@ -1,8 +1,10 @@
-﻿using System.Threading.Channels;
+﻿using System.Net.Http;
+using System.Threading.Channels;
 using System.Windows.Threading;
 using OtpBridge.Core;
 using OtpBridge.Ingress;
 using OtpBridge.Notifications;
+using OtpBridge.Updates;
 using Drawing = System.Drawing;
 using WinForms = System.Windows.Forms;
 
@@ -14,12 +16,17 @@ public partial class App : System.Windows.Application
     private readonly object _historyGate = new();
     private readonly List<string> _history = [];
     private readonly ConfigStore _configStore = new();
+    private readonly HttpClient _updateHttpClient = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     private Mutex? _mutex;
     private WinForms.NotifyIcon? _trayIcon;
     private Drawing.Icon? _trayIconImage;
     private WinForms.ToolStripMenuItem? _pauseMenuItem;
     private SettingsWindow? _settingsWindow;
+    private UpdateWindow? _updateWindow;
+    private UpdateChecker? _updateChecker;
+    private DispatcherTimer? _autoUpdateTimer;
+    private string? _knownUpdateVersion;
     private Channel<InboundEnvelope>? _channel;
     private Task? _pipelineTask;
     private ClipboardService? _clipboard;
@@ -45,6 +52,10 @@ public partial class App : System.Windows.Application
     public string NotificationStatus => _notificationStatus;
 
     public DateTimeOffset PausedUntil => _pausedUntil;
+
+    public UpdateChecker UpdateChecker => _updateChecker ??= new UpdateChecker(_updateHttpClient);
+
+    public string? KnownUpdateVersion => _knownUpdateVersion;
 
     public event EventHandler? HistoryChanged;
 
@@ -97,6 +108,22 @@ public partial class App : System.Windows.Application
 
                 ShowSettings();
             }
+
+            if (e.Args.Any(argument => string.Equals(argument, "--show-update", StringComparison.OrdinalIgnoreCase)))
+            {
+                ShowUpdateWindow();
+            }
+
+            if (_config.AutoCheckUpdates)
+            {
+                _autoUpdateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+                _autoUpdateTimer.Tick += async (_, _) =>
+                {
+                    _autoUpdateTimer?.Stop();
+                    await RunBackgroundUpdateCheckAsync().ConfigureAwait(true);
+                };
+                _autoUpdateTimer.Start();
+            }
         }
         catch (Exception exception)
         {
@@ -137,6 +164,72 @@ public partial class App : System.Windows.Application
         }
 
         _settingsWindow.Activate();
+    }
+
+    public void ShowUpdateWindow()
+    {
+        if (_updateWindow is null)
+        {
+            _updateWindow = new UpdateWindow(this);
+            _updateWindow.Closed += (_, _) => _updateWindow = null;
+        }
+
+        if (!_updateWindow.IsVisible)
+        {
+            _updateWindow.Show();
+        }
+
+        if (_updateWindow.WindowState == System.Windows.WindowState.Minimized)
+        {
+            _updateWindow.WindowState = System.Windows.WindowState.Normal;
+        }
+
+        _updateWindow.Activate();
+    }
+
+    public void ReportUpdateCheckResult(UpdateCheckResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var latest = result.IsUpdateAvailable ? result.LatestVersion?.ToString() : null;
+        if (string.Equals(_knownUpdateVersion, latest, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _knownUpdateVersion = latest;
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task RunBackgroundUpdateCheckAsync()
+    {
+        try
+        {
+            var result = await UpdateChecker.CheckAsync(AppVersion.Current, _lifetimeCts.Token).ConfigureAwait(true);
+            if (_isExiting)
+            {
+                return;
+            }
+
+            DiagnosticLog.Write($"Background update check: {result.Status}" +
+                (result.LatestVersion is null ? string.Empty : $" latest={result.LatestVersion}"));
+            ReportUpdateCheckResult(result);
+
+            if (result.IsUpdateAvailable && result.LatestVersion is not null)
+            {
+                _trayIcon?.ShowBalloonTip(
+                    6000,
+                    "发现新版本",
+                    $"OtpBridge v{result.LatestVersion} 已发布，点击查看更新。",
+                    WinForms.ToolTipIcon.Info);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            DiagnosticLog.Write($"Background update check failed: {exception.Message}");
+        }
     }
 
     public async Task ApplyConfigAsync(AppConfig config)
@@ -199,11 +292,13 @@ public partial class App : System.Windows.Application
     {
         _lifetimeCts.Cancel();
         _pauseTimer?.Stop();
+        _autoUpdateTimer?.Stop();
         _notifications?.Dispose();
         _clipboard?.Dispose();
         _trayIcon?.Dispose();
         _trayIconImage?.Dispose();
         _trayIconImage = null;
+        _updateHttpClient.Dispose();
         base.OnExit(e);
     }
 
@@ -248,6 +343,9 @@ public partial class App : System.Windows.Application
         _pauseMenuItem = new WinForms.ToolStripMenuItem("暂停通知 1 小时");
         _pauseMenuItem.Click += (_, _) => Dispatcher.Invoke(TogglePause);
 
+        var updateItem = new WinForms.ToolStripMenuItem("检查更新...");
+        updateItem.Click += (_, _) => Dispatcher.Invoke(ShowUpdateWindow);
+
         var exitItem = new WinForms.ToolStripMenuItem("退出");
         exitItem.Click += (_, _) => Dispatcher.Invoke(ExitApp);
 
@@ -256,12 +354,14 @@ public partial class App : System.Windows.Application
             settingsItem,
             testItem,
             _pauseMenuItem,
+            updateItem,
             new WinForms.ToolStripSeparator(),
             exitItem
         });
 
         _trayIcon.ContextMenuStrip = menu;
         _trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(ShowSettings);
+        _trayIcon.BalloonTipClicked += (_, _) => Dispatcher.Invoke(ShowUpdateWindow);
 
         _pauseTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _pauseTimer.Tick += (_, _) => CheckPauseExpired();
@@ -573,6 +673,8 @@ public partial class App : System.Windows.Application
         _trayIconImage?.Dispose();
         _trayIconImage = null;
 
+        _autoUpdateTimer?.Stop();
+        _updateWindow?.Close();
         _settingsWindow?.Close();
 
         try

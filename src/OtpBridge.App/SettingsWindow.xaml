@@ -229,7 +229,17 @@
                                 <TextBlock x:Name="OverallStatusTextBlock" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="20" Margin="0,8,0,0" />
                                 <Border Height="1" Background="#EEF2F7" Margin="0,12,0,12" />
                                 <Button x:Name="PauseButton" Content="暂停通知 1 小时" Style="{StaticResource SecondaryButtonStyle}" Click="OnPauseClick" HorizontalAlignment="Stretch" />
-                                <TextBlock Text="更多操作可在托盘图标右键菜单中找到" Style="{StaticResource CaptionStyle}" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock x:Name="VersionTextBlock" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock x:Name="UpdateHintTextBlock" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,2,0,0" Visibility="Collapsed" />
+                                    </StackPanel>
+                                    <Button x:Name="CheckUpdateButton" Grid.Column="1" Content="检查更新" Style="{StaticResource SoftButtonStyle}" Click="OnCheckUpdateClick" VerticalAlignment="Center" />
+                                </Grid>
                             </StackPanel>
                         </Border>
 
@@ -264,6 +274,20 @@
                                         <TextBlock Text="开机后自动驻留托盘" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <CheckBox x:Name="StartWithWindowsCheckBox" Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                </Grid>
+
+                                <Border Height="1" Background="#F1F4F9" Margin="0,12,0,12" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="启动时自动检查更新" FontSize="13" FontWeight="Medium" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="仅查询 GitHub Releases，不发送本地信息" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="AutoCheckUpdatesCheckBox" Grid.Column="1" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Center" Margin="12,0,0,0" />
                                 </Grid>
                             </StackPanel>
                         </Border>

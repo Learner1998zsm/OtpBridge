@@ -26,6 +26,8 @@ public sealed class AppConfig
 
     public bool StartWithWindows { get; set; }
 
+    public bool AutoCheckUpdates { get; set; } = true;
+
     public static AppConfig CreateDefault() => new();
 
     public static string GenerateToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(24));

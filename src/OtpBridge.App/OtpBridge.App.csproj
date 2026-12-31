@@ -10,7 +10,7 @@
     <WindowsPackageType>None</WindowsPackageType>
     <StartupObject>OtpBridge.App.Program</StartupObject>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <AssemblyTitle>OtpBridge</AssemblyTitle>
     <Product>OtpBridge</Product>
     <Description>iPhone 短信验证码同步到 Windows 通知</Description>
@@ -25,6 +25,7 @@
     <ProjectReference Include="..\OtpBridge.Core\OtpBridge.Core.csproj" />
     <ProjectReference Include="..\OtpBridge.Ingress\OtpBridge.Ingress.csproj" />
     <ProjectReference Include="..\OtpBridge.Notifications\OtpBridge.Notifications.csproj" />
+    <ProjectReference Include="..\OtpBridge.Updates\OtpBridge.Updates.csproj" />
   </ItemGroup>
 
   <ItemGroup>

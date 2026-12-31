@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\OtpBridge.Core\OtpBridge.Core.csproj" />
     <ProjectReference Include="..\..\src\OtpBridge.Ingress\OtpBridge.Ingress.csproj" />
+    <ProjectReference Include="..\..\src\OtpBridge.Updates\OtpBridge.Updates.csproj" />
   </ItemGroup>
 
   <ItemGroup>

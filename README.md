@@ -18,6 +18,7 @@ iPhone 收到短信后，快捷指令自动化会把正文通过 **局域网直�
 - **验证码识别**：关键词距离评分 + 长度先验 + 金额/日期/电话/订单黑名单，拿不准时给两个候选按钮而不是猜一个
 - **去重与过期**：2 分钟内相同内容只弹一次；超过 10 分钟的验证码只进记录、不弹窗
 - **现代化托盘应用**：WPF 自定义圆角窗口、开关、状态卡片、最近记录、自定义闪电图标
+- **应用内检查更新**：手动检查或启动时自动检查 GitHub Releases；安装版一键下载并校验安装包后启动安装程序，便携版引导打开发布页面
 - **隐私优先**：配置与 Token 使用 DPAPI 加密，日志不记录短信正文，剪贴板默认 60 秒后按条件清除
 
 ## 工作流程
@@ -49,7 +50,7 @@ flowchart LR
 
 ### 使用安装器（推荐）
 
-1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-Setup-0.1.1-win-x64.exe`。
+1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-Setup-0.1.2-win-x64.exe`。
 2. 双击运行，按向导完成安装（默认安装到 `C:\Program Files\OtpBridge`）。
 3. 安装器默认会：
    - 创建开始菜单快捷方式（可选创建桌面快捷方式）
@@ -62,7 +63,7 @@ flowchart LR
 
 ### 使用便携版
 
-1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-v0.1.1-win-x64.zip` 并解压。
+1. 从 [Releases](https://github.com/Learner1998zsm/OtpBridge/releases) 下载 `OtpBridge-v0.1.2-win-x64.zip` 并解压。
 2. 运行 `OtpBridge.App.exe`。这是自包含版本，已内置 .NET 10 运行时与 Windows App SDK 运行时，无需额外安装。
 3. 便携版不会自动添加防火墙规则；使用局域网直连时，需要用**管理员 PowerShell** 执行：
 
@@ -92,6 +93,9 @@ dotnet run --project src/OtpBridge.App -- --show-settings
 
 # 启动 2 秒后自动发一条测试通知
 dotnet run --project src/OtpBridge.App -- --test-notification
+
+# 直接打开检查更新窗口
+dotnet run --project src/OtpBridge.App -- --show-update
 ```
 
 日志位置：`%LocalAppData%\OtpBridge\app.log`  
@@ -102,13 +106,13 @@ dotnet run --project src/OtpBridge.App -- --test-notification
 需要 [Inno Setup 6](https://jrsoftware.org/isinfo.php)（`winget install --id JRSoftware.InnoSetup --exact --scope user`）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Version 0.1.1
+powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -Version 0.1.2
 ```
 
 脚本会先执行自包含 `dotnet publish`，再用 `installer\OtpBridge.iss` 编译，产物位于：
 
 ```text
-artifacts\OtpBridge-Setup-0.1.1-win-x64.exe
+artifacts\OtpBridge-Setup-0.1.2-win-x64.exe
 ```
 
 ## Windows 端配置
@@ -128,6 +132,11 @@ artifacts\OtpBridge-Setup-0.1.1-win-x64.exe
 - **通知与启动**
   - 复制后自动清除剪贴板（默认 60 秒，只清除仍然是该验证码的内容）
   - 随 Windows 启动
+  - 启动时自动检查更新（只查询 GitHub Releases，不上传本地信息）
+- **检查更新**
+  - 设置窗口“运行状态”卡片或托盘右键菜单 → **检查更新**
+  - 发现新版本时显示版本号与发布说明；安装版可一键下载安装包（SHA-256 校验）并启动安装程序，便携版打开发布页面下载新版压缩包
+  - 安装版更新需要管理员权限（会弹出 UAC）；取消后安装包仍保留在 `%LocalAppData%\OtpBridge\updates`
 - 点击 **发送测试通知**，再点通知上的“复制 482913”验证通知与剪贴板
 
 ## iPhone 快捷指令配置
@@ -225,12 +234,13 @@ auth-default-access: deny-all
 ```text
 OtpBridge.sln
 src/
-  OtpBridge.App/             WPF 托盘、现代化设置窗口、DPAPI 配置、自启
+  OtpBridge.App/             WPF 托盘、现代化设置窗口、更新窗口、DPAPI 配置、自启
   OtpBridge.Core/            InboundEnvelope、去重、过期判断、验证码解析
   OtpBridge.Ingress/         LanIngress（Kestrel）+ RelayIngress（ntfy SSE）
   OtpBridge.Notifications/   AppNotificationManager、按钮回调、剪贴板
+  OtpBridge.Updates/         GitHub Releases 检查、SemVer 比较、安装包下载与校验
 tests/
-  OtpBridge.Tests/           xUnit：解析器、管线、局域网入口、中继入口
+  OtpBridge.Tests/           xUnit：解析器、管线、局域网入口、中继入口、更新检查
 ```
 
 技术栈：C# / .NET 10 LTS、WPF、Windows App SDK 2.7.2、ASP.NET Core Kestrel、ntfy SSE、xUnit。
@@ -241,7 +251,7 @@ tests/
 dotnet test OtpBridge.sln
 ```
 
-当前共 39 个测试：解析器 22、管线 10、局域网入口 3（真实 Kestrel loopback）、中继入口 4。
+当前共 76 个测试：解析器 22、管线 10、局域网入口 3、中继入口 4、更新检查 37。
 
 ## 已知限制与 Roadmap
 
@@ -251,7 +261,8 @@ dotnet test OtpBridge.sln
 - 局域网模式默认 HTTP + Token；HTTPS 需借助 Tailscale Serve 等方案
 - 仅支持数字验证码（4–8 位）；纯字母数字验证码暂未覆盖
 - 安装器与便携版未做代码签名，SmartScreen 可能提示
-- 计划：自动更新、更多短信模板、深色模式、安装器支持自定义端口/开机自启选项
+- 检查更新依赖 GitHub Releases API（未登录请求有频率限制）；安装版一键更新会触发 UAC，便携版需手动下载压缩包覆盖
+- 计划：更多短信模板、深色模式、安装器支持自定义端口/开机自启选项
 
 ## License
 

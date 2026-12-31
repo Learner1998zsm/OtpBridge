@@ -109,6 +109,8 @@ public sealed class ConfigStore
 
         public bool StartWithWindows { get; set; }
 
+        public bool AutoCheckUpdates { get; set; } = true;
+
         public static ConfigDto FromConfig(AppConfig config) => new()
         {
             LanEnabled = config.LanEnabled,
@@ -121,7 +123,8 @@ public sealed class ConfigStore
             RelayInitialSince = config.RelayInitialSince,
             AutoClearClipboard = config.AutoClearClipboard,
             ClipboardClearSeconds = config.ClipboardClearSeconds,
-            StartWithWindows = config.StartWithWindows
+            StartWithWindows = config.StartWithWindows,
+            AutoCheckUpdates = config.AutoCheckUpdates
         };
 
         public AppConfig ToConfig() => new()
@@ -136,7 +139,8 @@ public sealed class ConfigStore
             RelayInitialSince = string.IsNullOrWhiteSpace(RelayInitialSince) ? "12h" : RelayInitialSince,
             AutoClearClipboard = AutoClearClipboard,
             ClipboardClearSeconds = ClipboardClearSeconds is >= 0 and <= 3600 ? ClipboardClearSeconds : 60,
-            StartWithWindows = StartWithWindows
+            StartWithWindows = StartWithWindows,
+            AutoCheckUpdates = AutoCheckUpdates
         };
     }
 }

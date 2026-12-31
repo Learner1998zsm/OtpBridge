@@ -14,6 +14,7 @@ public partial class SettingsWindow : Window
     {
         _app = app;
         InitializeComponent();
+        VersionTextBlock.Text = $"当前版本 {AppVersion.Display}";
         _app.HistoryChanged += OnHistoryChanged;
         _app.StatusChanged += OnStatusChanged;
         Closed += OnClosed;
@@ -36,6 +37,7 @@ public partial class SettingsWindow : Window
         AutoClearCheckBox.IsChecked = config.AutoClearClipboard;
         ClipboardClearSecondsTextBox.Text = config.ClipboardClearSeconds.ToString();
         StartWithWindowsCheckBox.IsChecked = config.StartWithWindows;
+        AutoCheckUpdatesCheckBox.IsChecked = config.AutoCheckUpdates;
         _loading = false;
         RefreshStatus();
     }
@@ -57,6 +59,16 @@ public partial class SettingsWindow : Window
         HeaderStatusTextBlock.Foreground = pillForeground;
         HeaderStatusDot.Fill = pillForeground;
         PauseButton.Content = paused ? "恢复通知" : "暂停通知 1 小时";
+
+        if (string.IsNullOrEmpty(_app.KnownUpdateVersion))
+        {
+            UpdateHintTextBlock.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            UpdateHintTextBlock.Text = $"发现新版本 v{_app.KnownUpdateVersion}";
+            UpdateHintTextBlock.Visibility = Visibility.Visible;
+        }
 
         OverallStatusTextBlock.Text =
             $"通知：{_app.NotificationStatus}\n局域网：{_app.LanStatus}\n中继：{_app.RelayStatus}" +
@@ -154,6 +166,11 @@ public partial class SettingsWindow : Window
     {
         _app.TogglePause();
         RefreshStatus();
+    }
+
+    private void OnCheckUpdateClick(object sender, RoutedEventArgs e)
+    {
+        _app.ShowUpdateWindow();
     }
 
     private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)
@@ -303,7 +320,8 @@ public partial class SettingsWindow : Window
             RelayInitialSince = RelayInitialSinceTextBox.Text.Trim(),
             AutoClearClipboard = AutoClearCheckBox.IsChecked == true,
             ClipboardClearSeconds = clearSeconds,
-            StartWithWindows = StartWithWindowsCheckBox.IsChecked == true
+            StartWithWindows = StartWithWindowsCheckBox.IsChecked == true,
+            AutoCheckUpdates = AutoCheckUpdatesCheckBox.IsChecked == true
         };
         return true;
     }
