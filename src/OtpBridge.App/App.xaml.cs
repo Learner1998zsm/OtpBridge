@@ -17,6 +17,7 @@ public partial class App : System.Windows.Application
 
     private Mutex? _mutex;
     private WinForms.NotifyIcon? _trayIcon;
+    private Drawing.Icon? _trayIconImage;
     private WinForms.ToolStripMenuItem? _pauseMenuItem;
     private SettingsWindow? _settingsWindow;
     private Channel<InboundEnvelope>? _channel;
@@ -201,14 +202,38 @@ public partial class App : System.Windows.Application
         _notifications?.Dispose();
         _clipboard?.Dispose();
         _trayIcon?.Dispose();
+        _trayIconImage?.Dispose();
+        _trayIconImage = null;
         base.OnExit(e);
+    }
+
+    private static Drawing.Icon LoadAppIcon()
+    {
+        try
+        {
+            var executablePath = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(executablePath))
+            {
+                var icon = Drawing.Icon.ExtractAssociatedIcon(executablePath);
+                if (icon is not null)
+                {
+                    return icon;
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        return (Drawing.Icon)Drawing.SystemIcons.Application.Clone();
     }
 
     private void InitializeTray()
     {
+        _trayIconImage = LoadAppIcon();
         _trayIcon = new WinForms.NotifyIcon
         {
-            Icon = Drawing.SystemIcons.Information,
+            Icon = _trayIconImage,
             Text = "OtpBridge",
             Visible = true
         };
@@ -544,6 +569,9 @@ public partial class App : System.Windows.Application
             _trayIcon.Dispose();
             _trayIcon = null;
         }
+
+        _trayIconImage?.Dispose();
+        _trayIconImage = null;
 
         _settingsWindow?.Close();
 
